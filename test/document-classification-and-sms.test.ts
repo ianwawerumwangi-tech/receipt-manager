@@ -267,6 +267,90 @@ async function runAllTests() {
     assert(!payload.message.includes('per unit'), 'Rent receipt must NOT contain "per unit"');
   });
 
+  await test('STUDIOS HAVEN Lucy S26 receipt uses the computed current balance, not BAL B/D', async () => {
+    const fields = [
+      { name: 'HSE NO' },
+      { name: 'NAME' },
+      { name: 'PHONE NO' },
+      { name: 'BAL B/D' },
+      { name: 'RENT PAID' },
+      { name: 'PERIOD' },
+      { name: 'BALANCE' },
+    ];
+    const lucyRecord = {
+      'HSE NO': 'S26',
+      NAME: 'LUCY',
+      'PHONE NO': '0703357741',
+      'BAL B/D': 0,
+      'RENT PAID': 10315,
+      PERIOD: 'NOVEMBER',
+      BALANCE: { result: 200, sharedFormula: 'M9' },
+    };
+
+    const payload = await buildRecordSmsPayload(
+      lucyRecord,
+      fields,
+      'STUDIOS HAVEN - NOVEMBER'
+    );
+
+    assert.strictEqual(payload.balanceError, undefined);
+    assert(
+      payload.message.includes('Your current balance is KES 200.'),
+      `Message must use Lucy's current balance of KES 200, got: "${payload.message}"`
+    );
+  });
+
+  await test('rent receipt is blocked when the current balance is missing', async () => {
+    const fields = [
+      { name: 'HSE NO' },
+      { name: 'NAME' },
+      { name: 'PHONE NO' },
+      { name: 'RENT PAID' },
+      { name: 'BALANCE' },
+    ];
+    const payload = await buildRecordSmsPayload(
+      {
+        'HSE NO': 'S26',
+        NAME: 'LUCY',
+        'PHONE NO': '0703357741',
+        'RENT PAID': 10315,
+        BALANCE: null,
+      },
+      fields,
+      'STUDIOS HAVEN - NOVEMBER'
+    );
+
+    assert(payload.balanceError?.includes('"BALANCE" is blank'));
+    assert.strictEqual(payload.message, '');
+
+    const invalidPayload = await buildRecordSmsPayload(
+      {
+        'HSE NO': 'S26',
+        NAME: 'LUCY',
+        'PHONE NO': '0703357741',
+        'RENT PAID': 10315,
+        BALANCE: 'N/A',
+      },
+      fields,
+      'STUDIOS HAVEN - NOVEMBER'
+    );
+    assert(invalidPayload.balanceError?.includes('"BALANCE" is blank or not a valid number'));
+    assert.strictEqual(invalidPayload.message, '');
+
+    const missingFieldPayload = await buildRecordSmsPayload(
+      {
+        'HSE NO': 'S26',
+        NAME: 'LUCY',
+        'PHONE NO': '0703357741',
+        'RENT PAID': 10315,
+      },
+      fields.filter((field) => field.name !== 'BALANCE'),
+      'STUDIOS HAVEN - NOVEMBER'
+    );
+    assert(missingFieldPayload.balanceError?.includes('no balance field is configured'));
+    assert.strictEqual(missingFieldPayload.message, '');
+  });
+
   await test('buildRecordSmsPayload generates Rent Receipt SMS for Rivunia data using 0119204765 with multiple installments', async () => {
     const rivuniaFields = [
       { name: 'HSE NO' },

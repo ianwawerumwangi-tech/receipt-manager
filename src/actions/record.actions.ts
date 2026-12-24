@@ -47,6 +47,24 @@ function findFieldByPriority(fields: any[], candidates: string[]) {
   return null;
 }
 
+function parseOptionalBalance(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'object' && value !== null && 'result' in value) {
+    return parseOptionalBalance(value.result);
+  }
+  if (typeof value !== 'string' || !value.trim()) return null;
+
+  const normalized = value.trim().replace(/,/g, '');
+  if (!/^[+-]?\d+(?:\.\d+)?(?:\s*\+\s*[+-]?\d+(?:\.\d+)?)*$/.test(normalized)) {
+    return null;
+  }
+
+  const parsed = parseMathExpression(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 async function validateAndFormatReceiptNumber(
   collectionId: string,
   recordId: string | null,
@@ -538,15 +556,19 @@ export async function buildRecordSmsPayload(
   }
 
   const balanceVal = balanceField ? recordDataObj[balanceField.name] : null;
-  const rawBal = (balanceVal !== undefined && balanceVal !== null && balanceVal !== '') ? parseMathExpression(balanceVal) : null;
-  const balance = rawBal !== null ? Math.max(0, rawBal) : 0;
+  const rawBal = parseOptionalBalance(balanceVal);
+  const balanceError = !balanceField
+    ? `Cannot send rent receipt for house #${houseNumber} (${name}): no balance field is configured.`
+    : rawBal === null
+      ? `Cannot send rent receipt for house #${houseNumber} (${name}): "${balanceField.name}" is blank or not a valid number.`
+      : undefined;
 
-  const message = buildSmsTemplate({
+  const message = rawBal === null ? '' : buildSmsTemplate({
     customerName: name,
     totalAmount,
     houseNumber,
     monthOfReceipt: monthStr,
-    balance,
+    balance: Math.max(0, rawBal),
   });
 
   return {
@@ -554,6 +576,7 @@ export async function buildRecordSmsPayload(
     name,
     message,
     phoneFieldFound: !!phoneField,
+    balanceError,
   };
 }
 
@@ -599,6 +622,25 @@ export async function sendRecordSmsAction(
     undefined,
     installment
   );
+
+  if (payload.balanceError) {
+    await logAppEvent({
+      level: 'error',
+      category: 'sms',
+      action: 'Send SMS',
+      message: payload.balanceError,
+      phone: payload.phone,
+      houseNo,
+      customerName: payload.name,
+      collectionName: collection?.name,
+      collectionId,
+      recordId,
+      status: 'failed',
+      error: payload.balanceError,
+      details: { balanceValidationFailed: true },
+    });
+    return { error: payload.balanceError };
+  }
 
   if (!payload.phoneFieldFound) {
     await logAppEvent({
@@ -773,6 +815,7 @@ export async function sendRecordsSmsChunkAction(recordIds: string[], collectionI
     name: string;
     houseNo?: string;
     message: string;
+    balanceError?: string;
   }[] = [];
 
   for (const record of records) {
@@ -789,16 +832,18 @@ export async function sendRecordsSmsChunkAction(recordIds: string[], collectionI
       name: payload.name,
       houseNo,
       message: payload.message,
+      balanceError: payload.balanceError,
     });
   }
 
-  const batchResults = await sendBatchSms(
-    prepared.map((p) => ({
+  const dispatchable = prepared.filter((p) => !p.balanceError);
+  const batchResults = dispatchable.length > 0
+    ? await sendBatchSms(dispatchable.map((p) => ({
       correlator: p.recordId,
       phone: p.phone,
       message: p.message,
-    }))
-  );
+    })))
+    : [];
 
   const resultMap = new Map(batchResults.map((r) => [r.correlator, r]));
 
@@ -809,7 +854,9 @@ export async function sendRecordsSmsChunkAction(recordIds: string[], collectionI
   const logEntries: any[] = [];
 
   for (const p of prepared) {
-    const res = resultMap.get(p.recordId) || { success: false, error: 'Unknown delivery response' };
+    const res: { success: boolean; error?: string; messageId?: string } = p.balanceError
+      ? { success: false, error: p.balanceError }
+      : resultMap.get(p.recordId) || { success: false, error: 'Unknown delivery response' };
     const isSuccess = res.success;
 
     if (isSuccess) {
@@ -831,18 +878,21 @@ export async function sendRecordsSmsChunkAction(recordIds: string[], collectionI
       });
     } else {
       failCount++;
-      const formatted = formatSmsFriendlyMessage(res.error, {
-        phone: p.phone,
-        name: p.name,
-        houseNo: p.houseNo,
-      });
-      errors.push(formatted.message);
+      const formatted = p.balanceError
+        ? null
+        : formatSmsFriendlyMessage(res.error, {
+            phone: p.phone,
+            name: p.name,
+            houseNo: p.houseNo,
+          });
+      const errorMessage = p.balanceError || formatted?.message || res.error || 'Unknown delivery response';
+      errors.push(errorMessage);
       logEntries.push({
         timestamp: new Date(),
         level: 'error',
         category: 'sms',
         action: 'Bulk SMS Send',
-        message: formatted.message,
+        message: errorMessage,
         phone: p.phone,
         houseNo: p.houseNo,
         customerName: p.name,
@@ -853,8 +903,9 @@ export async function sendRecordsSmsChunkAction(recordIds: string[], collectionI
         error: res.error,
         details: {
           rawError: res.error,
-          isInsufficientCredits: formatted.isInsufficientCredits,
-          isInvalidPhone: formatted.isInvalidPhone,
+          isInsufficientCredits: formatted?.isInsufficientCredits ?? false,
+          isInvalidPhone: formatted?.isInvalidPhone ?? false,
+          balanceValidationFailed: !!p.balanceError,
           message: p.message,
         },
       });
