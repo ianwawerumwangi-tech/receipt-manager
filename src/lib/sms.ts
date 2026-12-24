@@ -322,8 +322,17 @@ export function buildSmsTemplate(params: {
   monthOfReceipt: string;
   balance: number | string;
 }): string {
-  const formattedAmount = typeof params.totalAmount === 'number' ? params.totalAmount.toLocaleString() : params.totalAmount;
-  const formattedBalance = typeof params.balance === 'number' ? params.balance.toLocaleString() : params.balance;
+  const formatSmsAmount = (value: number | string): string => {
+    if (typeof value === 'number') return value.toLocaleString();
+
+    const numericValue = Number(String(value).replace(/,/g, '').trim());
+    return String(value).trim() !== '' && Number.isFinite(numericValue)
+      ? numericValue.toLocaleString()
+      : String(value);
+  };
+
+  const formattedAmount = formatSmsAmount(params.totalAmount);
+  const formattedBalance = formatSmsAmount(params.balance);
   return `Dear ${params.customerName}, you are in receipt of KES ${formattedAmount}, for house #${params.houseNumber} for the month of ${params.monthOfReceipt}. Your current balance is KES ${formattedBalance}. Thank you.`;
 }
 

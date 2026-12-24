@@ -50,6 +50,21 @@ async function runAllTests() {
   console.log('RECEIPT MANAGER TEST SUITE: DOCUMENT TYPES & SMS LOGIC');
   console.log('======================================================\n');
 
+  await test('rent receipt formats numeric string amounts with commas', () => {
+    const message = buildSmsTemplate({
+      customerName: 'CATHRENE NGUGI',
+      totalAmount: '12500',
+      houseNumber: '11',
+      monthOfReceipt: 'NOVEMBER',
+      balance: '3600',
+    });
+
+    assert.strictEqual(
+      message,
+      'Dear CATHRENE NGUGI, you are in receipt of KES 12,500, for house #11 for the month of NOVEMBER. Your current balance is KES 3,600. Thank you.'
+    );
+  });
+
   // --- SECTION 1: DOCUMENT CLASSIFICATION & RIVUNIA FIX ---
   console.log('\x1b[36m--- Section 1: Document Classification on Real Files ---\x1b[0m');
 
