@@ -61,7 +61,7 @@ async function runAllTests() {
 
     assert.strictEqual(
       message,
-      'Dear CATHRENE NGUGI, you are in receipt of KES 12,500, for house #11 for the month of NOVEMBER. Your current balance is KES 3,600. Thank you.'
+      'CATHRENE NGUGI, KES 12,500 received for House #11 – November rent (previous month). Outstanding balance: KES 3,600. Thank you.'
     );
   });
 
@@ -256,7 +256,7 @@ async function runAllTests() {
 
     // Verify it is a RENT RECEIPT message
     assert(
-      payload.message.includes('Dear KEVIN ESSAU, you are in receipt of KES 11,600, for house #G2 for the month of JULY 2026. Your current balance is KES 0. Thank you.'),
+      payload.message.includes('KEVIN ESSAU, KES 11,600 received for House #G2 – July 2026 rent (previous month). Outstanding balance: KES 0. Thank you.'),
       `Message unexpected: ${payload.message}`
     );
 
@@ -295,7 +295,7 @@ async function runAllTests() {
 
     assert.strictEqual(payload.balanceError, undefined);
     assert(
-      payload.message.includes('Your current balance is KES 200.'),
+      payload.message.includes('Outstanding balance: KES 200.'),
       `Message must use Lucy's current balance of KES 200, got: "${payload.message}"`
     );
   });
@@ -386,7 +386,7 @@ async function runAllTests() {
     assert.strictEqual(payload.name, 'ERNEST MUKIRI');
 
     assert(
-      payload.message.includes('you are in receipt of KES 21,750, for house #G3 for the month of AUGUST 2026'),
+      payload.message.includes('KES 21,750 received for House #G3 – August 2026 rent'),
       `Message unexpected: ${payload.message}`
     );
     assert(!payload.message.toLowerCase().includes('water bill:'), 'Must NOT be a water bill message');
@@ -615,7 +615,7 @@ async function runAllTests() {
     );
 
     // Check Receipt signature
-    assert(receiptPayload.message.includes('you are in receipt of KES 15,000'));
+    assert(receiptPayload.message.includes('KES 15,000 received for House #'));
     assert(!receiptPayload.message.includes('water bill:'));
     assert(!receiptPayload.message.includes('rent is due'));
 
@@ -760,9 +760,9 @@ async function runAllTests() {
     const payload1 = await buildRecordSmsPayload(kabaikuRecord1, kabaikuFields, kabaikuCollection);
     assert(payload1 !== null, 'Payload 1 must not be null');
     assert.strictEqual(payload1.phone, TEST_PHONE_1);
-    assert(payload1.message.includes('Dear JOSEPH KITHUKU, you are in receipt of KES 2,500'));
-    assert(payload1.message.includes('for house #2'));
-    assert(payload1.message.includes('Your current balance is KES 0.'));
+    assert(payload1.message.includes('JOSEPH KITHUKU, KES 2,500 received for House #2'));
+    assert(payload1.message.includes('House #2'));
+    assert(payload1.message.includes('Outstanding balance: KES 0.'));
 
     // Record with test phone 2: 0119204765
     const kabaikuRecord2 = {
@@ -780,9 +780,9 @@ async function runAllTests() {
     const payload2 = await buildRecordSmsPayload(kabaikuRecord2, kabaikuFields, kabaikuCollection);
     assert(payload2 !== null, 'Payload 2 must not be null');
     assert.strictEqual(payload2.phone, TEST_PHONE_2);
-    assert(payload2.message.includes('Dear NELSON KHAVUSHIRWA, you are in receipt of KES 2,000'));
-    assert(payload2.message.includes('for house #3'));
-    assert(payload2.message.includes('Your current balance is KES 500.'));
+    assert(payload2.message.includes('NELSON KHAVUSHIRWA, KES 2,000 received for House #3'));
+    assert(payload2.message.includes('House #3'));
+    assert(payload2.message.includes('Outstanding balance: KES 500.'));
   });
 
   // --- SECTION 9: DASHBOARD REVENUE CALCULATION & NAN PREVENTION ---
@@ -894,7 +894,7 @@ async function runAllTests() {
     assert.strictEqual(payload.phone, TEST_PHONE_1);
     assert.strictEqual(payload.name, 'MOSES');
     assert(
-      payload.message.includes('you are in receipt of KES 10,000'),
+      payload.message.includes('KES 10,000 received for House #36'),
       `Message must state KES 10,000, got: "${payload.message}"`
     );
     assert(
@@ -902,15 +902,15 @@ async function runAllTests() {
       'Message must NEVER state deposit amount KES 37,000 as rent paid'
     );
     assert(
-      payload.message.includes('house #36'),
+      payload.message.includes('House #36'),
       'Message must specify house #36'
     );
     assert(
-      payload.message.includes('month of SEPTEMBER'),
-      'Message must specify month of SEPTEMBER'
+      payload.message.includes('September rent (previous month)'),
+      'Message must specify September rent'
     );
     assert(
-      payload.message.includes('Your current balance is KES 27,000.'),
+      payload.message.includes('Outstanding balance: KES 27,000.'),
       'Message must state correct balance of KES 27,000'
     );
   });
@@ -964,7 +964,7 @@ async function runAllTests() {
 
     assert.strictEqual(payload.phone, TEST_PHONE_2);
     assert(
-      payload.message.includes('you are in receipt of KES 12,850'),
+      payload.message.includes('KES 12,850 received for House #SH5'),
       `Message must state KES 12,850, got: "${payload.message}"`
     );
     assert(
@@ -999,7 +999,7 @@ async function runAllTests() {
 
     const payload = await buildRecordSmsPayload(fredRecord, fields, 'EUTOPIA APARTMENT - SEPTEMBER');
     assert(
-      payload.message.includes('you are in receipt of KES 67,000'),
+      payload.message.includes('KES 67,000 received for House #13'),
       `Message must state KES 67,000, got: "${payload.message}"`
     );
     assert(
@@ -1035,7 +1035,7 @@ async function runAllTests() {
     assert.strictEqual(insts[1].rct, 'UI3CU4MEVB');
 
     const payload = await buildRecordSmsPayload(recordWithFormula, fields, 'EUTOPIA APARTMENT - SEPTEMBER');
-    assert(payload.message.includes('you are in receipt of KES 67,000'));
+    assert(payload.message.includes('KES 67,000 received for House #13'));
   });
 
   await test('Test phone numbers 0711667099 and 0119204765 are properly formatted and valid', () => {

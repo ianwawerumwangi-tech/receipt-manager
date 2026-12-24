@@ -333,7 +333,8 @@ export function buildSmsTemplate(params: {
 
   const formattedAmount = formatSmsAmount(params.totalAmount);
   const formattedBalance = formatSmsAmount(params.balance);
-  return `Dear ${params.customerName}, you are in receipt of KES ${formattedAmount}, for house #${params.houseNumber} for the month of ${params.monthOfReceipt}. Your current balance is KES ${formattedBalance}. Thank you.`;
+  const formattedMonth = params.monthOfReceipt.trim().toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  return `${params.customerName}, KES ${formattedAmount} received for House #${params.houseNumber} – ${formattedMonth} rent (previous month). Outstanding balance: KES ${formattedBalance}. Thank you.`;
 }
 
 export function buildWaterBillSmsTemplate(params: {
